@@ -1,0 +1,25 @@
+name = "family-budget-friend"
+main = "worker.py"
+keep_vars = true
+compatibility_date = "2026-10-24"
+compatibility_flags = ["python_workers", "disable_python_external_sdk"]
+
+[vars]
+ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "family-budget-friend-db"
+database_id = "REPLACE_WITH_NEW_D1_DATABASE_ID"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
+[triggers]
+crons = ["0 18 * * *"]
+
