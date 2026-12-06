@@ -90,25 +90,9 @@ def _scheduled_date(event_date: str, planned_day: int) -> date:
 
 
 async def get_planned_payments(day: int):
-    await ensure_credit_tables()
-    rows = await fetch_all(
-        """
-        SELECT d.name, cs.monthly_payment
-        FROM credit_schedules cs
-        JOIN debts d ON d.id = cs.debt_id
-        WHERE cs.payment_day = ?
-          AND cs.is_active = 1
-          AND d.is_active = 1
-        ORDER BY d.id, cs.id
-        """,
-        day,
-    )
-    result = [
-        (row["name"], float(row["monthly_payment"]))
-        for row in rows
-    ]
-    result.extend(PAYMENT_PLANS.get(day, []))
-    return result
+    # Kept pure for callers and unit tests; editable schedules are merged
+    # inside ensure_month_mandatory_payments.
+    return PAYMENT_PLANS.get(day, [])
 
 
 async def get_income_plan(day: int):
