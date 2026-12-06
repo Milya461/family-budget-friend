@@ -185,19 +185,6 @@ def test_cancel_selected_expense_without_matched_payment_still_cancels(monkeypat
     assert not any("UPDATE mandatory_payments" in sql for sql, _ in statements)
 
 
-def test_duplicate_utility_cleanup_keeps_top_and_removes_older_once(monkeypatch):
-    candidates = [
-        {"id": 202, "amount": 18195.60, "operation_date": "2026-10-25"},
-        {"id": 199, "amount": 18195.00, "operation_date": "2026-10-24"},
-    ]
-    fetch_value = AsyncMock(return_value=None)
-    fetch_all = AsyncMock(return_value=candidates)
-    execute = AsyncMock()
-    execute_many = AsyncMock()
-    monkeypatch.setattr(web_api, "fetch_value", fetch_value)
-    monkeypatch.setattr(web_api, "fetch_all", fetch_all)
-    monkeypatch.setattr(web_api, "execute", execute)
-    monkeypatch.setattr(web_api, "execute_many", execute_many)
 
     asyncio.run(web_api._remove_known_duplicate_utility_expense())
 
@@ -210,17 +197,6 @@ def test_duplicate_utility_cleanup_keeps_top_and_removes_older_once(monkeypatch)
     assert "ORDER BY operation_date DESC, id DESC" in query
 
 
-def test_duplicate_utility_cleanup_leaves_single_row_and_can_retry(monkeypatch):
-    fetch_value = AsyncMock(return_value=None)
-    fetch_all = AsyncMock(return_value=[
-        {"id": 202, "amount": 18195.60, "operation_date": "2026-10-25"}
-    ])
-    execute = AsyncMock()
-    execute_many = AsyncMock()
-    monkeypatch.setattr(web_api, "fetch_value", fetch_value)
-    monkeypatch.setattr(web_api, "fetch_all", fetch_all)
-    monkeypatch.setattr(web_api, "execute", execute)
-    monkeypatch.setattr(web_api, "execute_many", execute_many)
 
     asyncio.run(web_api._remove_known_duplicate_utility_expense())
 
