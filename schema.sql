@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS operations (
 CREATE TABLE IF NOT EXISTS savings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     balance REAL NOT NULL DEFAULT 0,
-    monthly_target REAL NOT NULL DEFAULT 23000
+    monthly_target REAL NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS monthly_allocations (
@@ -100,13 +100,13 @@ CREATE TABLE IF NOT EXISTS bot_settings (
 );
 
 INSERT OR IGNORE INTO savings (id, balance, monthly_target)
-VALUES (1, 0, 23000);
+VALUES (1, 0, 0);
 
 INSERT OR IGNORE INTO bot_settings (key, value)
-VALUES ('monthly_life_budget', '60000');
+VALUES ('monthly_life_budget', '0');
 
 INSERT OR IGNORE INTO bot_settings (key, value)
-VALUES ('monthly_savings_target', '23000');
+VALUES ('monthly_savings_target', '0');
 
 INSERT OR IGNORE INTO bot_settings (key, value)
 VALUES ('currency', 'RUB');
