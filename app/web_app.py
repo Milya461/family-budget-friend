@@ -769,8 +769,7 @@ function initCreditForms(){
         monthly_payment:value('monthly_payment'),payment_day:value('payment_day'),notes:value('notes')
       })});
       form.reset();$('creditDay').value='10';
-      await loadCredits();await loadCreditPayments($('creditMonthPicker').value);
-    await loadCredits();await reload();
+      await loadCredits();await loadCreditPayments($('creditMonthPicker').value);await reload();
       showToast('Кредит добавлен.');
     }catch(error){showToast(error.message);}
     finally{setBusy(false);}
