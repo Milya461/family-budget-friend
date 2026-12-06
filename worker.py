@@ -298,7 +298,7 @@ async def ensure_runtime_tables():
     """)
     await execute("""
         INSERT OR IGNORE INTO savings (id, balance, monthly_target)
-        VALUES (1, 0, 23000)
+        VALUES (1, 0, 0)
     """)
 
 
