@@ -1297,7 +1297,6 @@ def _previous_calendar_month(month: str) -> str:
 
 async def _get_month_category_limits(month: str):
     await ensure_rebalancing_tables()
-    if month == "2026-12":
     previous_month = _previous_calendar_month(month)
     current_categories = await get_category_limits_for_month(month)
     previous_categories = await get_category_limits_for_month(previous_month)
