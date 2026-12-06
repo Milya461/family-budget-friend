@@ -55,13 +55,17 @@ def _get_password(env):
 
 
 async def _get_database_user_id():
+    # Standalone web-app copies do not require a Telegram bot /start.
+    # Create one local owner record in this isolated D1 database.
+    await execute(
+        "INSERT OR IGNORE INTO users (telegram_id) VALUES (?)",
+        -1,
+    )
     user_id = await fetch_value(
         "SELECT id FROM users ORDER BY id LIMIT 1"
     )
     if user_id is None:
-        raise ValueError(
-            "В общей базе пока нет пользователя. Один раз запусти старого бота командой /start."
-        )
+        raise ValueError("Не удалось создать пользователя приложения.")
     return int(user_id)
 
 
