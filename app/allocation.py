@@ -124,7 +124,7 @@ async def get_savings_target():
         """
     )
 
-    return value if value is not None else 23000
+    return value if value is not None else 0
 
 
 async def get_savings_balance():
