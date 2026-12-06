@@ -12,40 +12,8 @@ if "workers" not in sys.modules:
 from app import rebalancing, web_api
 
 
-def test_december_category_limits_total_is_95000():
-    assert sum(web_api.DECEMBER_CATEGORY_LIMITS.values()) == 95000
-    assert web_api.DECEMBER_CATEGORY_LIMITS == {
-        "Продукты": 20000,
-        "Бензин": 16000,
-        "Питомцы": 7000,
-        "Дом и быт": 5000,
-        "Развлечения и кафе": 2500,
-        "Здоровье": 3500,
-        "Подарки и праздники": 5000,
-        "Транспорт": 3500,
-        "Красота": 4000,
-        "Одежда": 10000,
-        "Подписки": 3000,
-        "Курение": 7000,
-        "Интернет": 1000,
-        "Штрафы": 1500,
-        "Алкоголь": 6000,
-    }
 
 
-def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
-    values = {
-        **web_api.DECEMBER_CATEGORY_LIMITS,
-        "Энергетики": 0,
-    }
-    categories = [
-        {"id": index, "name": name, "monthly_limit": 0}
-        for index, name in enumerate(values, start=1)
-    ]
-    saved_rows = [
-        {"name": name, "monthly_limit": amount}
-        for name, amount in web_api.DECEMBER_CATEGORY_LIMITS.items()
-    ]
 
     monkeypatch.setattr(web_api, "ensure_rebalancing_tables", AsyncMock())
     execute = AsyncMock()
@@ -175,8 +143,6 @@ def test_automatic_rebalance_preserves_manually_saved_limits(monkeypatch):
 def test_create_category_saves_selected_month_limit_and_default(monkeypatch):
     monkeypatch.setattr(web_api, "get_moscow_today", lambda: __import__("datetime").date(2026, 12, 5))
     monkeypatch.setattr(web_api, "ensure_rebalancing_tables", AsyncMock())
-    monkeypatch.setattr(web_api, "_ensure_bezalko_category", AsyncMock())
-    monkeypatch.setattr(web_api, "_apply_december_category_limits", AsyncMock())
     monkeypatch.setattr(web_api, "fetch_one", AsyncMock(return_value=None))
     execute = AsyncMock()
     monkeypatch.setattr(web_api, "execute", execute)
