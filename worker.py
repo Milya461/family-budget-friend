@@ -441,13 +441,7 @@ async def undo_last_operation():
             ),
         }
 
-    payment_names = {
-        "Кредитка Озон",
-        "Кредитная карта",
-        "Кредит на машину",
-        "Ипотека",
-        "Коммунальные услуги",
-    }
+    payment_names = {"Коммунальные услуги"}
 
     is_payment = (
         description in payment_names
@@ -1417,8 +1411,8 @@ async def process_message(bot, message):
                 chat_id,
                 "Не удалось определить сумму дохода.\n\n"
                 "Примеры:\n"
-                "• 50000 зп\n"
-                "• 27500 аванс",
+                "• 30000 зарплата\n"
+                "• 12000 аванс",
                 main_menu(),
             )
             return
