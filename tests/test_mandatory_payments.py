@@ -6,14 +6,12 @@ from app import payments
 @pytest.mark.asyncio
 async def test_get_planned_payments_for_10th():
     result = await payments.get_planned_payments(10)
-
     assert result == []
 
 
 @pytest.mark.asyncio
 async def test_get_planned_payments_for_25th():
     result = await payments.get_planned_payments(25)
-
     assert result == []
 
 
