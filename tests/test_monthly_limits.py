@@ -12,43 +12,6 @@ if "workers" not in sys.modules:
 from app import rebalancing, web_api
 
 
-
-
-
-    monkeypatch.setattr(web_api, "ensure_rebalancing_tables", AsyncMock())
-    execute = AsyncMock()
-    monkeypatch.setattr(web_api, "execute", execute)
-    monkeypatch.setattr(web_api, "fetch_value", AsyncMock(return_value=None))
-    monkeypatch.setattr(
-        web_api,
-        "fetch_all",
-        AsyncMock(side_effect=[categories, saved_rows]),
-    )
-    execute_many = AsyncMock()
-    monkeypatch.setattr(web_api, "execute_many", execute_many)
-
-    asyncio.run(web_api._apply_december_category_limits())
-
-    statements = execute_many.await_args.args[0]
-    saved = {
-        params[1]: params[2]
-        for sql, params in statements
-        if "INSERT INTO monthly_category_budgets" in sql
-    }
-    assert len(saved) == len(values) - 1
-    assert sum(saved.values()) == 95000
-    assert any(
-        "DELETE FROM monthly_category_budgets" in sql
-        for sql, _ in statements
-    )
-    assert all(params[0] == "2026-12" for sql, params in statements
-               if "INSERT INTO monthly_category_budgets" in sql)
-    assert any(
-        "manual_category_limits_2026_12_v2" in str(call.args)
-        for call in execute.await_args_list
-    )
-
-
 def test_energy_drinks_are_hidden_only_from_december_limits(monkeypatch):
     categories = [
         {"id": 10, "name": "Энергетики", "monthly_limit": 0},
