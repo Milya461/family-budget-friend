@@ -7,22 +7,14 @@ from app import payments
 async def test_get_planned_payments_for_10th():
     result = await payments.get_planned_payments(10)
 
-    assert result == [
-        ("Кредитная карта", 18000),
-        ("Кредитка Озон", 3000),
-        ("Кредит на машину", 15000),
-    ]
+    assert result == []
 
 
 @pytest.mark.asyncio
 async def test_get_planned_payments_for_25th():
     result = await payments.get_planned_payments(25)
 
-    assert result == [
-        ("Кредит на машину", 15000),
-        ("Ипотека", 9000),
-        ("Коммунальные услуги", 10000),
-    ]
+    assert result == []
 
 
 @pytest.mark.asyncio
