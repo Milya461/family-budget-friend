@@ -507,7 +507,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
   <article class="action-card">
     <div class="action-number">02</div><h3>Добавить доход</h3><p>Зарплата, аванс, кэшбэк или другой доход.</p>
     <form id="incomeForm" class="form-grid">
-      <div class="form-field wide"><label for="incomeAmount">Сумма, ₽</label><input id="incomeAmount" type="number" min="0.01" step="0.01" placeholder="50000" required></div>
+      <div class="form-field wide"><label for="incomeAmount">Сумма, ₽</label><input id="incomeAmount" type="number" min="0.01" step="0.01" placeholder="30000" required></div>
       <div class="form-field wide"><label for="incomeDate">Дата дохода</label><input id="incomeDate" type="date" required></div>
       <div class="form-field wide"><label for="incomeDescription">Источник дохода</label><input id="incomeDescription" maxlength="100" placeholder="Зарплата, кэшбэк…" required></div>
       <div class="form-field wide"><button class="button" type="submit">Записать доход</button></div>
