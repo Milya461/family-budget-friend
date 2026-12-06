@@ -397,7 +397,8 @@ async def _record_november_mortgage_payment():
         ORDER BY mp.id
         """
     )
-    if len(payments) != 1:        print(
+    if len(payments) != 1:
+        print(
             "NOVEMBER_MORTGAGE_PAYMENT_SKIPPED:",
             {"matching_payments": len(payments)},
         )
@@ -1556,7 +1557,8 @@ async def _quick_dashboard_data(month: str, operation_id: int | None):
 
 async def _add_manual_savings(body):
     amount = _number(body.get("amount"), "Сумма пополнения")
-    if amount <= 0:        raise ValueError("Сумма пополнения должна быть больше нуля.")
+    if amount <= 0:
+        raise ValueError("Сумма пополнения должна быть больше нуля.")
 
     request_id = str(body.get("request_id") or "")
     if not VALID_REQUEST_ID.fullmatch(request_id):
