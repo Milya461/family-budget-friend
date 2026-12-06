@@ -14,18 +14,7 @@ from app.db import (
 MOSCOW_TIMEZONE = timezone(timedelta(hours=3))
 
 
-PAYMENT_PLANS = {
-    10: [
-        ("Кредитная карта", 18000),
-        ("Кредитка Озон", 3000),
-        ("Кредит на машину", 15000),
-    ],
-    25: [
-        ("Кредит на машину", 15000),
-        ("Ипотека", 9000),
-        ("Коммунальные услуги", 10000),
-    ],
-}
+PAYMENT_PLANS = {}
 
 
 def get_moscow_today() -> date:
@@ -191,6 +180,9 @@ async def ensure_month_mandatory_payments(month: str):
     result = []
 
     for day in (10, 25):
+        planned_payments = await get_planned_payments(day)
+        if not planned_payments:
+            continue
         actual_day = min(day, last_day)
         event_date = date(
             year,
@@ -257,9 +249,7 @@ async def ensure_month_mandatory_payments(month: str):
                     event_id,
                 )
 
-        for payment_name, planned_amount in (
-            await get_planned_payments(day)
-        ):
+        for payment_name, planned_amount in planned_payments:
             payment_id = await create_mandatory_payment(
                 salary_event_id=event_id,
                 payment_name=payment_name,
