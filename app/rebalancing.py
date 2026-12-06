@@ -105,7 +105,7 @@ async def get_monthly_budget_total():
         """
     )
     if value is None:
-        return 60000.0
+        return 0.0
     return float(value)
 async def get_category_limits_for_month(month: str):
     await ensure_rebalancing_tables()
@@ -117,11 +117,6 @@ async def get_category_limits_for_month(month: str):
         ORDER BY id
         """
     )
-    if month == "2026-12":
-        categories = [
-            category for category in categories
-            if category["name"] != "Энергетики"
-        ]
     if not categories:
         return []
     saved_limits = await fetch_all(
