@@ -571,12 +571,12 @@ async def get_monthly_report(
     )
 
     savings_balance = 0
-    savings_target = 23000
+    savings_target = 0
 
     if savings_row:
         savings_balance = savings_row.get("balance") or 0
         savings_target = (
-            savings_row.get("monthly_target") or 23000
+            savings_row.get("monthly_target") or 0
         )
 
     life_budget = await fetch_value(
@@ -588,7 +588,7 @@ async def get_monthly_report(
     )
 
     if life_budget is None:
-        life_budget = 60000
+        life_budget = 0
     else:
         life_budget = float(life_budget)
 
@@ -607,7 +607,7 @@ async def get_monthly_report(
           ON mb.category_id = c.id
          AND mb.month = ?
         WHERE c.is_active = 1
-          AND NOT (c.name = 'Энергетики' AND ? = '2026-12')
+
         ORDER BY c.id
         """,
         month,
