@@ -55,17 +55,13 @@ def _get_password(env):
 
 
 async def _get_database_user_id():
-    # Standalone web-app copies do not require a Telegram bot /start.
-    # Create one local owner record in this isolated D1 database.
-    await execute(
-        "INSERT OR IGNORE INTO users (telegram_id) VALUES (?)",
-        -1,
-    )
     user_id = await fetch_value(
         "SELECT id FROM users ORDER BY id LIMIT 1"
     )
     if user_id is None:
-        raise ValueError("Не удалось создать пользователя приложения.")
+        raise ValueError(
+            "В общей базе пока нет пользователя. Один раз запусти старого бота командой /start."
+        )
     return int(user_id)
 
 
@@ -797,7 +793,8 @@ async def _move_3000_subscriptions_expense_to_ozon(month: str):
     )
     if len(payment_rows) != 1:
         print(
-            "OZON_3000_EXPENSE_MOVE_SKIPPED:",            {"month": month, "matching_ozon_payments": len(payment_rows)},
+            "OZON_3000_EXPENSE_MOVE_SKIPPED:",
+            {"month": month, "matching_ozon_payments": len(payment_rows)},
         )
         return
 
@@ -1196,7 +1193,8 @@ async def _apply_december_category_limits():
         FROM monthly_category_budgets b
         JOIN categories c ON c.id = b.category_id
         WHERE b.month = ?
-        """,        month,
+        """,
+        month,
     )
     saved_by_name = {
         row["name"]: float(row["monthly_limit"] or 0)
@@ -1258,6 +1256,7 @@ async def _create_category(name: str, month: str, monthly_limit):
         raise ValueError("Для новой категории укажи лимит больше нуля.")
 
     await ensure_rebalancing_tables()
+    if month == "2026-12":
     existing = await fetch_one("SELECT id FROM categories WHERE name = ?", name)
     if existing:
         raise ValueError("Категория с таким названием уже существует.")
@@ -1297,6 +1296,7 @@ def _previous_calendar_month(month: str) -> str:
 
 async def _get_month_category_limits(month: str):
     await ensure_rebalancing_tables()
+    if month == "2026-12":
     previous_month = _previous_calendar_month(month)
     current_categories = await get_category_limits_for_month(month)
     previous_categories = await get_category_limits_for_month(previous_month)
@@ -1956,3 +1956,330 @@ async def handle_web_api(path, request, env):
             "error": (
                 "Не задан секрет WEB_APP_PASSWORD в настройках Cloudflare Worker."
             ),
+            "password_configured": False,
+        }, 503)
+
+    if not _is_authorized(request, password):
+        return _json({"error": "Нужен вход по паролю.", "unauthorized": True}, 401)
+
+    try:
+        if path == "/api/dashboard" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            return _json(await _dashboard(month))
+
+        if path == "/api/mandatory-payments" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            payments = await fetch_all(
+                """
+                SELECT
+                    mp.id,
+                    mp.salary_event_id,
+                    mp.payment_name,
+                    mp.planned_amount,
+                    mp.actual_amount,
+                    mp.status,
+                    se.event_date,
+                    se.planned_day
+                FROM mandatory_payments AS mp
+                JOIN salary_events AS se ON se.id = mp.salary_event_id
+                WHERE substr(se.event_date, 1, 7) = ?
+                ORDER BY se.event_date, mp.id
+                """,
+                month,
+            )
+            return _json({"month": month, "payments": payments})
+
+        if path == "/api/categories" and method == "POST":
+            body = await request.json()
+            body = body or {}
+            name = str(body.get("name") or "").strip()
+            month = str(body.get("month") or "").strip()
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Укажи месяц для нового лимита."}, 400)
+            result = await _create_category(name, month, body.get("monthly_limit"))
+            return _json(result)
+        if path == "/api/category-limits" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            return _json(await _get_month_category_limits(month))
+
+        if path == "/api/category-limits" and method == "POST":
+            body = await request.json()
+            month = str((body or {}).get("month") or "").strip()
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Укажи месяц для лимитов."}, 400)
+            result = await _save_month_category_limits(
+                month,
+                (body or {}).get("categories"),
+            )
+            return _json(result)
+
+        if path == "/api/quick-dashboard" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            raw_operation_id = (params.get("operation_id") or [""])[0]
+            try:
+                operation_id = int(raw_operation_id) if raw_operation_id else None
+            except (TypeError, ValueError):
+                return _json({"error": "Некорректная операция."}, 400)
+            if operation_id is not None and operation_id <= 0:
+                return _json({"error": "Некорректная операция."}, 400)
+            return _json(await _quick_dashboard_data(month, operation_id))
+
+        if path == "/api/operation/cancel" and method == "POST":
+            body = await request.json()
+            result = await _cancel_operation(body.get("operation_id"))
+            return _json(result)
+
+        if path == "/api/category-expenses" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            category_name = (params.get("category") or [""])[0].strip()
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            if not category_name or len(category_name) > 100:
+                return _json({"error": "Не выбрана категория."}, 400)
+
+            details = await _category_expense_details(category_name, month)
+            if details is None:
+                return _json({"error": "Категория не найдена."}, 404)
+            return _json(details)
+
+        if path == "/api/expense" and method == "POST":
+            body = await request.json()
+            amount = _number(body.get("amount"))
+            category = str(body.get("category") or "").strip()
+            description = str(body.get("description") or "").strip()[:200]
+            if amount <= 0:
+                raise ValueError("Сумма расхода должна быть больше нуля.")
+            if not category:
+                raise ValueError("Выбери категорию расхода.")
+
+            user_id = await _get_database_user_id()
+            category_id = await fetch_value(
+                "SELECT id FROM categories WHERE name = ? AND is_active = 1",
+                category,
+            )
+            if category_id is None:
+                raise ValueError("Категория не найдена.")
+            raw_operation_date = str(body.get("operation_date") or "").strip()
+            try:
+                operation_date = (
+                    date.fromisoformat(raw_operation_date).isoformat()
+                    if raw_operation_date
+                    else get_moscow_today().isoformat()
+                )
+            except ValueError:
+                raise ValueError("Укажи корректную дату операции.")
+            insert_result = await execute(
+                """
+                INSERT INTO operations (
+                    user_id, operation_type, amount, category_id,
+                    description, operation_date
+                )
+                VALUES (?, 'expense', ?, ?, ?, ?)
+                """,
+                user_id, amount, category_id, description, operation_date,
+            )
+            operation_id = _operation_id_from_result(insert_result)
+            return _json({
+                "success": True,
+                "result": {
+                    "operation_id": operation_id,
+                    "operation_type": "expense",
+                    "amount": amount,
+                    "category": category,
+                    "description": description,
+                },
+            })
+
+        if path == "/api/income" and method == "POST":
+            body = await request.json()
+            amount = _number(body.get("amount"))
+            description = str(body.get("description") or "Доход").strip()[:100] or "Доход"
+            if amount <= 0:
+                raise ValueError("Сумма дохода должна быть больше нуля.")
+
+            raw_operation_date = str(body.get("operation_date") or "").strip()
+            try:
+                operation_date = (
+                    date.fromisoformat(raw_operation_date).isoformat()
+                    if raw_operation_date
+                    else get_moscow_today().isoformat()
+                )
+            except ValueError:
+                raise ValueError("Укажи корректную дату операции.")
+
+            user_id = await _get_database_user_id()
+            insert_result = await execute(
+                """
+                INSERT INTO operations (
+                    user_id, operation_type, amount, description, operation_date
+                )
+                VALUES (?, 'income', ?, ?, ?)
+                """,
+                user_id, amount, description, operation_date,
+            )
+            operation_id = _operation_id_from_result(insert_result)
+            if operation_id is None:
+                return _json({
+                    "success": True,
+                    "result": {"amount": amount, "description": description},
+                    "allocation_warning": (
+                        "Доход записан, но не удалось получить его ID для распределения. "
+                        "Не записывай этот доход повторно."
+                    ),
+                    "balance": await get_current_balance(),
+                })
+
+            result = {
+                "success": True,
+                "amount": amount,
+                "operation_id": operation_id,
+            }
+            try:
+                allocation = await allocate_income_remainder(
+                    amount=amount,
+                    allocation_date=date.fromisoformat(operation_date),
+                    allocation_key=f"income:{operation_id}",
+                )
+                result["allocation"] = allocation
+                if not allocation.get("success"):
+                    result["allocation_warning"] = allocation.get(
+                        "error", "Не удалось распределить доход."
+                    )
+            except Exception as allocation_error:
+                result["allocation_warning"] = (
+                    "Доход записан, но распределение не завершено: "
+                    f"{type(allocation_error).__name__}: {allocation_error}. "
+                    "Не записывай этот доход повторно."
+                )
+            return _json({
+                "success": True,
+                "result": result,
+            })
+
+        if path == "/api/savings/reset" and method == "POST":
+            current_savings = float(await fetch_value(
+                "SELECT balance FROM savings WHERE id = 1"
+            ) or 0)
+            await execute(
+                "UPDATE savings SET balance = 0 WHERE id = 1"
+            )
+            verified_savings = float(await fetch_value(
+                "SELECT balance FROM savings WHERE id = 1"
+            ) or 0)
+            if abs(verified_savings) >= 0.005:
+                raise RuntimeError("Не удалось подтвердить обнуление копилки.")
+            return _json({
+                "success": True,
+                "previous_savings": round(current_savings, 2),
+                "savings_balance": 0,
+                "balance": await get_current_balance(),
+            })
+
+        if path == "/api/savings" and method == "POST":
+            body = await request.json()
+            result = await _add_manual_savings(body)
+            return _json(result)
+
+        if path == "/api/balance" and method == "POST":
+            body = await request.json()
+            return _json(await _set_real_balance(body))
+
+        if path == "/api/payment" and method == "POST":
+            body = await request.json()
+            try:
+                payment_id = int(body.get("payment_id"))
+            except (TypeError, ValueError):
+                return _json({"error": "Не удалось определить платёж."}, 400)
+            amount = _number(body.get("amount"), "Сумма платежа")
+            if amount <= 0:
+                raise ValueError("Сумма платежа должна быть больше нуля.")
+            payment_month = await fetch_value(
+                """
+                SELECT substr(se.event_date, 1, 7)
+                FROM mandatory_payments mp
+                JOIN salary_events se ON se.id = mp.salary_event_id
+                WHERE mp.id = ?
+                """,
+                payment_id,
+            )
+            if payment_month is None:
+                return _json({"error": "Платёж не найден."}, 404)
+            telegram_id = await fetch_value(
+                "SELECT telegram_id FROM users WHERE telegram_id IS NOT NULL ORDER BY id LIMIT 1"
+            )
+            if telegram_id is None:
+                raise ValueError(
+                    "В общей базе пока нет пользователя. Один раз запусти старого бота командой /start."
+                )
+            raw_operation_date = str(body.get("operation_date") or "").strip()
+            try:
+                operation_date = (
+                    date.fromisoformat(raw_operation_date).isoformat()
+                    if raw_operation_date
+                    else None
+                )
+            except ValueError:
+                raise ValueError("Укажи корректную дату операции.")
+            if operation_date and operation_date[:7] != payment_month:
+                raise ValueError(
+                    "Дата оплаты должна относиться к месяцу выбранного платежа. "
+                    "Переключи месяц в разделе «Кредиты» и выбери нужный платёж."
+                )
+
+            result = await record_actual_payment(
+                payment_id=payment_id,
+                actual_amount=amount,
+                telegram_id=int(telegram_id),
+                operation_date=operation_date,
+            )
+            if not result or not result.get("success"):
+                return _json({"error": (result or {}).get("error", "Не удалось записать платёж.")}, 400)
+            return _json({"success": True, "result": result, "balance": await get_current_balance()})
+
+        if path == "/api/stock" and method == "POST":
+            body = await request.json()
+            try:
+                operation_id = int(body.get("operation_id"))
+                months = int(body.get("months"))
+            except (TypeError, ValueError):
+                return _json({"error": "Проверь покупку и срок запаса."}, 400)
+            result = await mark_stock_purchase(operation_id=operation_id, months=months)
+            if not result.get("success"):
+                return _json({"error": result.get("error", "Не удалось отметить запас.")}, 400)
+            return _json(result)
+
+        return _json({"error": "Неизвестный API-маршрут."}, 404)
+
+    except ValueError as error:
+        return _json({"error": str(error)}, 400)
+    except Exception as error:
+        print(
+            "FAMILY_BUDGET_WEB_API_ERROR:",
+            path,
+            repr(error),
+            traceback.format_exc(),
+        )
+        return _json({
+            "error": (
+                "Не удалось выполнить действие. Проверь соединение. "
+                "Не отправляй операцию повторно, пока не обновишь баланс."
+            )
+        }, 500)
