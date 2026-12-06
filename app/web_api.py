@@ -1258,7 +1258,6 @@ async def _create_category(name: str, month: str, monthly_limit):
         raise ValueError("Для новой категории укажи лимит больше нуля.")
 
     await ensure_rebalancing_tables()
-    if month == "2026-12":
     existing = await fetch_one("SELECT id FROM categories WHERE name = ?", name)
     if existing:
         raise ValueError("Категория с таким названием уже существует.")
