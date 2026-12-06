@@ -47,20 +47,15 @@ from app.web_app import WEB_APP_HTML
 
 CATEGORIES = [
     "Продукты",
-    "Бензин",
-    "Питомцы",
-    "Дом и быт",
-    "Развлечения и кафе",
     "Транспорт",
-    "Красота",
-    "Одежда",
-    "Подписки",
-    "Интернет",
+    "Дом и быт",
     "Здоровье",
+    "Развлечения и кафе",
+    "Одежда",
+    "Красота",
+    "Подписки",
     "Подарки и праздники",
-    "Алкоголь",
-    "Энергетики",
-    "Курение",
+    "Прочее",
 ]
 
 
@@ -1765,7 +1760,7 @@ class Default(WorkerEntrypoint):
         if url.path == "/health":
             return Response.json({
                 "status": "ok",
-                "worker": "familu-budget",
+                "worker": "family-budget-friend",
             })
 
         if url.path in ("/", "/app", "/app/"):
