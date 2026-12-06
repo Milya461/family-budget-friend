@@ -14,7 +14,7 @@ from app.allocation import allocate_income_remainder, get_monthly_budget_summary
 from app.budget import get_monthly_report
 from app.db import execute, execute_many, fetch_all, fetch_one, fetch_value, to_python
 from app.payment_flow import get_current_balance, get_moscow_today, record_actual_payment
-from app.payments import ensure_month_mandatory_payments
+from app.payments import ensure_month_mandatory_payments, ensure_credit_tables
 from app.rebalancing import (
     ensure_rebalancing_tables,
     get_category_limits_for_month,
@@ -55,13 +55,10 @@ def _get_password(env):
 
 
 async def _get_database_user_id():
-    user_id = await fetch_value(
-        "SELECT id FROM users ORDER BY id LIMIT 1"
-    )
+    await execute("INSERT OR IGNORE INTO users (telegram_id) VALUES (?)", -1)
+    user_id = await fetch_value("SELECT id FROM users ORDER BY id LIMIT 1")
     if user_id is None:
-        raise ValueError(
-            "В общей базе пока нет пользователя. Один раз запусти старого бота командой /start."
-        )
+        raise ValueError("Не удалось создать пользователя приложения.")
     return int(user_id)
 
 
@@ -1419,11 +1416,207 @@ async def _save_month_category_limits(month: str, submitted):
     }
 
 
+async def _get_credits():
+    await ensure_credit_tables()
+    rows = await fetch_all(
+        """
+        SELECT
+            d.id,
+            d.name,
+            ca.lender,
+            ca.original_amount,
+            ca.remaining_balance,
+            ca.interest_rate,
+            ca.notes,
+            cs.id AS schedule_id,
+            cs.monthly_payment,
+            cs.payment_day
+        FROM debts d
+        LEFT JOIN credit_accounts ca ON ca.debt_id = d.id
+        LEFT JOIN credit_schedules cs
+          ON cs.debt_id = d.id AND cs.is_active = 1
+        WHERE d.is_active = 1
+        ORDER BY d.id, cs.payment_day, cs.id
+        """
+    )
+    grouped = {}
+    for row in rows:
+        credit_id = int(row["id"])
+        if credit_id not in grouped:
+            grouped[credit_id] = {
+                "id": credit_id,
+                "name": row["name"],
+                "lender": row.get("lender") or "",
+                "original_amount": float(row.get("original_amount") or 0),
+                "remaining_balance": float(row.get("remaining_balance") or 0),
+                "interest_rate": row.get("interest_rate"),
+                "notes": row.get("notes") or "",
+                "schedules": [],
+            }
+        if row.get("schedule_id") is not None:
+            grouped[credit_id]["schedules"].append({
+                "id": int(row["schedule_id"]),
+                "monthly_payment": float(row.get("monthly_payment") or 0),
+                "payment_day": int(row.get("payment_day") or 10),
+            })
+    return {"credits": list(grouped.values())}
+
+
+async def _create_credit(body):
+    await ensure_credit_tables()
+    name = str(body.get("name") or "").strip()
+    lender = str(body.get("lender") or "").strip()[:80]
+    notes = str(body.get("notes") or "").strip()[:300]
+    if not name or len(name) > 80:
+        raise ValueError("Укажи название кредита (до 80 символов).")
+    original = _number(body.get("original_amount", 0), "Первоначальная сумма")
+    remaining = _number(body.get("remaining_balance", 0), "Остаток долга")
+    monthly = _number(body.get("monthly_payment"), "Ежемесячный платёж")
+    rate_raw = body.get("interest_rate")
+    rate = None if rate_raw in (None, "") else _number(rate_raw, "Процентная ставка")
+    try:
+        day = int(body.get("payment_day", 10))
+    except (TypeError, ValueError):
+        raise ValueError("Укажи день ежемесячного платежа.")
+    if not 1 <= day <= 31:
+        raise ValueError("День платежа должен быть от 1 до 31.")
+    if monthly <= 0:
+        raise ValueError("Ежемесячный платёж должен быть больше нуля.")
+    exists = await fetch_value("SELECT id FROM debts WHERE name = ?", name)
+    if exists is not None:
+        raise ValueError("Кредит с таким названием уже существует.")
+    result = await execute(
+        "INSERT INTO debts (name, planned_amount, is_active) VALUES (?, ?, 1)",
+        name,
+        remaining,
+    )
+    debt_id = _operation_id_from_result(result)
+    if debt_id is None:
+        debt_id = await fetch_value("SELECT id FROM debts WHERE name = ?", name)
+    if debt_id is None:
+        raise RuntimeError("Не удалось создать кредит.")
+    await execute(
+        """
+        INSERT INTO credit_accounts
+            (debt_id, lender, original_amount, remaining_balance, interest_rate, notes)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        debt_id, lender, original, remaining, rate, notes,
+    )
+    await execute(
+        """
+        INSERT INTO credit_schedules (debt_id, monthly_payment, payment_day, is_active)
+        VALUES (?, ?, ?, 1)
+        """,
+        debt_id, monthly, day,
+    )
+    return {"success": True, "credit_id": int(debt_id)}
+
+
+async def _update_credit(body):
+    await ensure_credit_tables()
+    try:
+        debt_id = int(body.get("credit_id"))
+    except (TypeError, ValueError):
+        raise ValueError("Не удалось определить кредит.")
+    credit = await fetch_value("SELECT id FROM debts WHERE id = ? AND is_active = 1", debt_id)
+    if credit is None:
+        raise ValueError("Кредит не найден.")
+    lender = str(body.get("lender") or "").strip()[:80]
+    notes = str(body.get("notes") or "").strip()[:300]
+    original = _number(body.get("original_amount", 0), "Первоначальная сумма")
+    remaining = _number(body.get("remaining_balance", 0), "Остаток долга")
+    rate_raw = body.get("interest_rate")
+    rate = None if rate_raw in (None, "") else _number(rate_raw, "Процентная ставка")
+    await execute(
+        "UPDATE debts SET planned_amount = ? WHERE id = ?",
+        remaining,
+        debt_id,
+    )
+    await execute(
+        """
+        INSERT INTO credit_accounts
+            (debt_id, lender, original_amount, remaining_balance, interest_rate, notes)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(debt_id) DO UPDATE SET
+            lender = excluded.lender,
+            original_amount = excluded.original_amount,
+            remaining_balance = excluded.remaining_balance,
+            interest_rate = excluded.interest_rate,
+            notes = excluded.notes
+        """,
+        debt_id, lender, original, remaining, rate, notes,
+    )
+    return {"success": True}
+
+
+async def _save_credit_schedule(body):
+    await ensure_credit_tables()
+    try:
+        debt_id = int(body.get("credit_id"))
+        day = int(body.get("payment_day", 10))
+    except (TypeError, ValueError):
+        raise ValueError("Проверь кредит и день платежа.")
+    monthly = _number(body.get("monthly_payment"), "Ежемесячный платёж")
+    if monthly <= 0:
+        raise ValueError("Ежемесячный платёж должен быть больше нуля.")
+    if not 1 <= day <= 31:
+        raise ValueError("День платежа должен быть от 1 до 31.")
+    if await fetch_value("SELECT id FROM debts WHERE id = ? AND is_active = 1", debt_id) is None:
+        raise ValueError("Кредит не найден.")
+    raw_schedule_id = body.get("schedule_id")
+    if raw_schedule_id:
+        try:
+            schedule_id = int(raw_schedule_id)
+        except (TypeError, ValueError):
+            raise ValueError("Не удалось определить график платежа.")
+        await execute(
+            """
+            UPDATE credit_schedules
+            SET monthly_payment = ?, payment_day = ?
+            WHERE id = ? AND debt_id = ? AND is_active = 1
+            """,
+            monthly, day, schedule_id, debt_id,
+        )
+    else:
+        await execute(
+            """
+            INSERT INTO credit_schedules (debt_id, monthly_payment, payment_day, is_active)
+            VALUES (?, ?, ?, 1)
+            ON CONFLICT(debt_id, payment_day) DO UPDATE SET
+                monthly_payment = excluded.monthly_payment,
+                is_active = 1
+            """,
+            debt_id, monthly, day,
+        )
+    return {"success": True}
+
+
+async def _delete_credit(body):
+    await ensure_credit_tables()
+    try:
+        debt_id = int(body.get("credit_id"))
+    except (TypeError, ValueError):
+        raise ValueError("Не удалось определить кредит.")
+    await execute("UPDATE debts SET is_active = 0 WHERE id = ?", debt_id)
+    await execute("UPDATE credit_schedules SET is_active = 0 WHERE debt_id = ?", debt_id)
+    return {"success": True}
+
+
+async def _delete_credit_schedule(body):
+    await ensure_credit_tables()
+    try:
+        schedule_id = int(body.get("schedule_id"))
+    except (TypeError, ValueError):
+        raise ValueError("Не удалось определить платёж.")
+    await execute("UPDATE credit_schedules SET is_active = 0 WHERE id = ?", schedule_id)
+    return {"success": True}
+
+
 async def _dashboard(month):
     await ensure_rebalancing_tables()
+    await ensure_credit_tables()
 
-    # Build only generic records for the selected month. No personal
-    # migrations, historical corrections, or pre-filled family payments.
     if month >= get_moscow_today().strftime("%Y-%m"):
         await ensure_month_mandatory_payments(month)
 
@@ -1434,45 +1627,24 @@ async def _dashboard(month):
             today.replace(day=1) - timedelta(days=1)
         ).strftime("%Y-%m")
         try:
-            result = await rebalance_next_month(
-                source_month=previous_month,
-            )
+            result = await rebalance_next_month(source_month=previous_month)
             if result.get("success"):
-                print(
-                    "WEB_MONTHLY_BUDGET_REBALANCE:",
-                    json.dumps(result, ensure_ascii=False),
-                )
+                print("WEB_MONTHLY_BUDGET_REBALANCE:", json.dumps(result, ensure_ascii=False))
             else:
-                print(
-                    "WEB_MONTHLY_BUDGET_REBALANCE_FAILED:",
-                    json.dumps(result, ensure_ascii=False),
-                )
+                print("WEB_MONTHLY_BUDGET_REBALANCE_FAILED:", json.dumps(result, ensure_ascii=False))
         except Exception as error:
-            print(
-                "WEB_MONTHLY_BUDGET_REBALANCE_ERROR:",
-                repr(error),
-                traceback.format_exc(),
-            )
+            print("WEB_MONTHLY_BUDGET_REBALANCE_ERROR:", repr(error), traceback.format_exc())
 
     report = await get_monthly_report(month)
     budget = await get_monthly_budget_summary(month)
     report["life_remaining"] = max(
-        float(report.get("life_budget") or 0)
-        - float(report.get("life_expenses") or 0),
+        float(report.get("life_budget") or 0) - float(report.get("life_expenses") or 0),
         0.0,
     )
-
     operations = await fetch_all(
         """
-        SELECT
-            o.id,
-            o.operation_type,
-            o.amount,
-            o.description,
-            o.operation_date,
-            c.name AS category_name,
-            d.name AS debt_name,
-            sp.months AS stock_months
+        SELECT o.id, o.operation_type, o.amount, o.description, o.operation_date,
+               c.name AS category_name, d.name AS debt_name, sp.months AS stock_months
         FROM operations o
         LEFT JOIN categories c ON c.id = o.category_id
         LEFT JOIN debts d ON d.id = o.debt_id
@@ -1481,17 +1653,10 @@ async def _dashboard(month):
         LIMIT 500
         """
     )
-
     payments = await fetch_all(
         """
-        SELECT
-            mp.id,
-            mp.payment_name,
-            mp.planned_amount,
-            mp.actual_amount,
-            mp.status,
-            se.event_date,
-            se.planned_day
+        SELECT mp.id, mp.payment_name, mp.planned_amount, mp.actual_amount,
+               mp.status, se.event_date, se.planned_day
         FROM mandatory_payments mp
         JOIN salary_events se ON se.id = mp.salary_event_id
         WHERE substr(se.event_date, 1, 7) = ?
@@ -1499,7 +1664,6 @@ async def _dashboard(month):
         """,
         month,
     )
-
     adjustments = await fetch_all(
         """
         SELECT id, delta, previous_balance, target_balance, note, created_at
@@ -1508,7 +1672,6 @@ async def _dashboard(month):
         LIMIT 5
         """
     )
-
     return {
         "month": month,
         "report": report,
@@ -1968,6 +2131,29 @@ async def handle_web_api(path, request, env):
             if not VALID_MONTH.fullmatch(month):
                 return _json({"error": "Некорректный месяц."}, 400)
             return _json(await _dashboard(month))
+
+        if path == "/api/credits" and method == "GET":
+            return _json(await _get_credits())
+
+        if path == "/api/credits" and method == "POST":
+            body = await request.json()
+            return _json(await _create_credit(body or {}))
+
+        if path == "/api/credits/update" and method == "POST":
+            body = await request.json()
+            return _json(await _update_credit(body or {}))
+
+        if path == "/api/credits/schedule" and method == "POST":
+            body = await request.json()
+            return _json(await _save_credit_schedule(body or {}))
+
+        if path == "/api/credits/schedule/delete" and method == "POST":
+            body = await request.json()
+            return _json(await _delete_credit_schedule(body or {}))
+
+        if path == "/api/credits/delete" and method == "POST":
+            body = await request.json()
+            return _json(await _delete_credit(body or {}))
 
         if path == "/api/mandatory-payments" and method == "GET":
             parsed = urlparse(request.url)
