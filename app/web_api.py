@@ -1321,6 +1321,7 @@ async def handle_web_api(path, request, env):
             )
             if payment_month is None:
                 return _json({"error": "Платёж не найден."}, 404)
+            await _get_database_user_id()
             telegram_id = await fetch_value(
                 "SELECT telegram_id FROM users WHERE telegram_id IS NOT NULL ORDER BY id LIMIT 1"
             )
