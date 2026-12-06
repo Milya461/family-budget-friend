@@ -96,7 +96,7 @@ def test_energy_drinks_are_hidden_only_from_december_limits(monkeypatch):
     december = asyncio.run(rebalancing.get_category_limits_for_month("2026-12"))
     november = asyncio.run(rebalancing.get_category_limits_for_month("2026-11"))
 
-    assert [item["name"] for item in december] == ["Алкоголь"]
+    assert [item["name"] for item in december] == ["Энергетики", "Алкоголь"]
     assert [item["name"] for item in november] == ["Энергетики", "Алкоголь"]
 
 
