@@ -1344,7 +1344,7 @@ async def process_message(bot, message):
         await set_state(user_id, "income_amount")
         await bot.send_message(
             chat_id,
-            "💰 Введи сумму дохода.\n\nНапример: 50000",
+            "💰 Введи сумму дохода.\n\nНапример: 30000",
             cancel_keyboard(),
         )
         return
