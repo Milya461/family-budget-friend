@@ -231,6 +231,7 @@ tbody tr:last-child td{border-bottom:0}
 @media(max-width:600px){.push-enable{padding:8px 7px;font-size:8px}.daily-reminder{align-items:flex-start;flex-direction:column}.daily-reminder-actions{width:100%}.daily-reminder-actions button{flex:1}}
 
 /* Minimal monochrome interface: no decorative lines, waves or patterns. */
+.habit-summary{display:none!important}
 :root{
   --paper:#ffffff;--panel:#ffffff;--ink:#000000;--muted:#555555;
   --line:transparent;--softline:transparent;--white:#ffffff;
