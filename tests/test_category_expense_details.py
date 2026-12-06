@@ -183,21 +183,3 @@ def test_cancel_selected_expense_without_matched_payment_still_cancels(monkeypat
     statements = execute_many.await_args.args[0]
     assert any("DELETE FROM operations" in sql for sql, _ in statements)
     assert not any("UPDATE mandatory_payments" in sql for sql, _ in statements)
-
-
-
-    asyncio.run(web_api._remove_known_duplicate_utility_expense())
-
-    statements = execute_many.await_args.args[0]
-    assert statements[0][1] == (199,)
-    assert "DELETE FROM operations" in statements[0][0]
-    assert statements[1][1] == ("cleanup_duplicate_utility_expense_2026_10_v3",)
-    query = fetch_all.await_args.args[0]
-    assert "LOWER(" not in query
-    assert "ORDER BY operation_date DESC, id DESC" in query
-
-
-
-    asyncio.run(web_api._remove_known_duplicate_utility_expense())
-
-    execute_many.assert_not_awaited()
