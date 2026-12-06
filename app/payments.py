@@ -46,32 +46,6 @@ async def ensure_credit_tables():
         """
     )
 
-    # Preserve the existing household schedule in the original app.
-    # A standalone copy starts with no debts, so these inserts add nothing there.
-    defaults = (
-        ("Кредитная карта", 18000, 10),
-        ("Кредитка Озон", 3000, 10),
-        ("Кредит на машину", 15000, 10),
-        ("Кредит на машину", 15000, 25),
-        ("Ипотека", 9000, 25),
-    )
-    for name, amount, day in defaults:
-        debt_id = await fetch_value(
-            "SELECT id FROM debts WHERE name = ? AND is_active = 1",
-            name,
-        )
-        if debt_id is not None:
-            await execute(
-                """
-                INSERT OR IGNORE INTO credit_schedules
-                    (debt_id, monthly_payment, payment_day, is_active)
-                VALUES (?, ?, ?, 1)
-                """,
-                debt_id,
-                amount,
-                day,
-            )
-
 
 def get_moscow_today() -> date:
     return datetime.now(MOSCOW_TIMEZONE).date()
