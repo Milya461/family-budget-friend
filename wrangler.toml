@@ -10,7 +10,7 @@ ENVIRONMENT = "production"
 [[d1_databases]]
 binding = "DB"
 database_name = "family-budget-friend-db"
-database_id = "REPLACE_WITH_NEW_D1_DATABASE_ID"
+database_id = "1db18efa-cf5a-4e83-b69b-3c6029388cc8"
 
 [observability]
 enabled = true
