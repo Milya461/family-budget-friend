@@ -40,10 +40,8 @@ async def get_monthly_category_budgets(
           ON mb.category_id = c.id
          AND mb.month = ?
         WHERE c.is_active = 1
-          AND NOT (c.name = 'Энергетики' AND ? = '2026-12')
         ORDER BY c.id
         """,
-        month,
         month,
     )
 
