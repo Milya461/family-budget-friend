@@ -893,13 +893,7 @@ async def _cancel_operation(operation_id):
         ))
     else:
         # A confirmed mandatory payment is also a paid-status record.
-        payment_names = {
-            "Кредитка Озон",
-            "Кредитная карта",
-            "Кредит на машину",
-            "Ипотека",
-            "Коммунальные услуги",
-        }
+        payment_names = {"Коммунальные услуги"}
         is_possible_payment = (
             description in payment_names
             or (category_id is None and debt_id is not None)
