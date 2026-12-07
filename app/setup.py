@@ -1,35 +1,28 @@
-from app.db import execute
+from app.db import execute, fetch_value
 
 
-# Neutral starting categories. The acquaintance sets her own monthly limits.
-CATEGORIES = (
-    "Продукты",
-    "Транспорт",
-    "Дом и быт",
-    "Здоровье",
-    "Развлечения и кафе",
-    "Одежда",
-    "Красота",
-    "Подписки",
-    "Подарки и праздники",
-    "Прочее",
-)
-
-
+# This standalone copy starts empty. Users create their own categories and limits.
 async def ensure_categories():
-    for name in CATEGORIES:
-        await execute(
-            """
-            INSERT INTO categories (name, monthly_limit, is_active)
-            VALUES (?, 0, 1)
-            ON CONFLICT(name) DO NOTHING
-            """,
-            name,
-        )
+    return None
 
 
 async def setup():
-    await ensure_categories()
+    # One-time cleanup of template categories from the initial standalone copy.
+    # The marker prevents later user-created categories from being removed.
+    cleaned = await fetch_value(
+        "SELECT value FROM bot_settings WHERE key = 'friend_empty_setup_v1'"
+    )
+    if cleaned != "1":
+        await execute("DELETE FROM monthly_category_budgets")
+        await execute("DELETE FROM categories")
+        await execute(
+            """
+            INSERT INTO bot_settings (key, value)
+            VALUES ('friend_empty_setup_v1', '1')
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """
+        )
+
     await execute(
         """
         INSERT OR IGNORE INTO savings (id, balance, monthly_target)
