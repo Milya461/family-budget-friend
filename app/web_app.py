@@ -372,13 +372,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
     </div>
   </div>
 </section>
-<section class="habit-summary" aria-labelledby="habitSummaryTitle">
-  <div>
-    <h2 id="habitSummaryTitle">Вредные привычки</h2>
-    <p>Алкоголь · Энергетики · Курение</p>
-  </div>
-  <strong id="badHabitsTotal">—</strong>
-</section>
 <section class="balance-edit-panel" id="balanceEditPanel" aria-label="Редактирование реального остатка">
   <div class="line-card">
     <h3>Изменить реальные деньги</h3>
