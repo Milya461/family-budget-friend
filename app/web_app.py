@@ -302,7 +302,121 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 
 /* Вертикальные разделители нижней навигации. */
 .bottom-nav button + button{border-left:1px solid #000!important}
+/* Quiet Balance — restrained monochrome visual refresh */
+:root{
+ --paper:#fbfbfa;--panel:#ffffff;--ink:#242424;--muted:#777773;
+ --line:rgba(25,25,25,.16);--softline:rgba(25,25,25,.085);
+ --white:#fff;--accent:#d9d9d4;--radius:2px;--shadow:none
+}
+body{background:var(--paper);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:14px;line-height:1.5}
+.shell{max-width:1120px}
+.topbar{padding:18px 0;border-bottom-color:var(--softline)}
+.brand{font-size:13px;font-weight:650;letter-spacing:.025em}
+.brand small{font-size:9px;letter-spacing:.13em;color:var(--muted)}
+.hero{min-height:245px;padding:34px 0 22px;border-bottom-color:var(--softline)}
+.hero h1{max-width:560px;margin:20px 0 15px;font-size:clamp(38px,6vw,72px);line-height:.96;letter-spacing:-.075em;font-weight:650}
+.hero h1 span{font-weight:350;letter-spacing:-.065em}
+.hero-bottom p{color:var(--muted)}
+.wave{opacity:0!important}
+.eyebrow,.section-heading p,.stat .label,.mandatory-total span,label{letter-spacing:.12em}
+.section-heading{padding:23px 0 12px;border-bottom-color:var(--softline)}
+.section-heading h2{font-size:18px;font-weight:600;letter-spacing:-.035em}
+.stats{border-bottom-color:var(--softline)}
+.stat{border-right-color:var(--softline)}
+.stat .value{font-weight:600;letter-spacing:-.06em}
+.category{border-bottom-color:var(--softline)}
+.category:nth-child(odd){border-right-color:var(--softline)}
+.category-name{font-weight:600}
+.track{height:3px;background:#ededeb}
+.track span{background:#555}
+.line-card{border:1px solid var(--softline);background:#fff;padding:17px}
+.line-card h3{font-weight:600}
+.metric-line,.payment-item{border-top-color:var(--softline);border-bottom-color:var(--softline)}
+.button,.pill{border-color:#bdbdb8;border-radius:2px;letter-spacing:.055em}
+.button{padding:10px 13px}
+.button.primary,.pill.primary{background:#292929;border-color:#292929;color:#fff}
+.button:hover,.pill:hover{background:#ededeb;color:#222}
+.button.primary:hover,.pill.primary:hover{background:#444;color:#fff}
+input,select,textarea{border:1px solid #deded9;border-radius:2px;background:#fff;padding:11px 12px}
+input:focus,select:focus,textarea:focus{border-color:#777;background:#fff}
+.status{border-color:#d5d5d0}
+.status.paid{border-color:#9ca99f;color:#53675a}
+.bottom-nav{
+ background:rgba(255,255,255,.97);border:1px solid #e3e3df;border-bottom:0;
+ box-shadow:0 -3px 14px rgba(0,0,0,.025);backdrop-filter:blur(14px)
+}
+.bottom-nav button{border-top:2px solid transparent;color:#858580;font-size:9px}
+.bottom-nav button+button{border-left:1px solid #ededeb}
+.bottom-nav button.active{border-top-color:#333;background:transparent;color:#222;font-weight:650}
+.bottom-nav button .tab-icon{color:inherit}
+.toast{border-radius:3px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.overlay{background:rgba(250,250,249,.97)}
+.login-box{border-color:#deded9;background:#fff;border-radius:3px}
+.login-box .big{font-size:34px;font-weight:650;letter-spacing:-.07em}
+.footer-wave{border-top-color:var(--softline)}
+.footer-wave svg{opacity:.22}
+@media(max-width:600px){
+ .topbar{padding:15px 0}
+ .hero{min-height:220px;padding:28px 0 18px}
+ .hero h1{font-size:clamp(39px,11vw,58px);margin-top:17px}
+ .wave{display:none}
+ .section-heading{padding-top:20px}
+ .stat{border-bottom-color:var(--softline)}
+ .bottom-nav{padding-top:6px}
+ .bottom-nav button{min-height:52px}
+}
+
+
+/* Larger, clearer figures in the home dashboard */
+.stats .stat{padding-top:25px;padding-bottom:26px}
+.stats .stat .label{font-size:10px;letter-spacing:.13em}
+.stats .stat .value{font-size:clamp(31px,3.8vw,45px);line-height:1.05;margin:12px 0 6px;letter-spacing:-.065em}
+.stats .stat .note{font-size:11px;line-height:1.4}
+.stats .stat-main-balance .value{font-size:clamp(37px,4.4vw,52px)}
+.stats .balance-edit-trigger{font-size:10px;padding:7px 11px;margin-top:10px}
+@media(max-width:600px){
+ .stats .stat{padding-top:20px;padding-bottom:21px}
+ .stats .stat .label{font-size:10px;line-height:1.35;min-height:27px}
+ .stats .stat .value{font-size:clamp(30px,8.5vw,38px);margin:10px 0 5px}
+ .stats .stat-main-balance .value{font-size:clamp(36px,10vw,44px)}
+ .stats .stat .note{font-size:10px}
+ .stats .balance-edit-trigger{font-size:9px;margin-top:8px}
+}
+
+
+
+/* Match the main family budget app: Manrope + Quiet Balance */
+body{font-family:'Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif!important;background:#fbfbfa!important;color:#242424!important}
+html,body,#appShell,main,.shell,.app-view{background:#fbfbfa!important;color:#242424!important}
+*{box-shadow:none!important;border-radius:2px!important}
+.hero{background:transparent!important}
+.hero h1{color:#242424!important;font-weight:650!important}
+.hero .eyebrow,.stat .label,.section-heading p,label,.type{color:#777773!important}
+.bottom-nav{background:rgba(255,255,255,.97)!important;border:1px solid #e3e3df!important;border-bottom:0!important;backdrop-filter:blur(14px)!important}
+.bottom-nav button{background:transparent!important;color:#858580!important;border-top:2px solid transparent!important}
+.bottom-nav button.active{background:transparent!important;color:#242424!important;border-top-color:#333!important}
+.bottom-nav button.active .tab-icon{color:#242424!important}
+.bottom-nav button+button{border-left:1px solid #ededeb!important}
+input,select,textarea{background:#fff!important;color:#242424!important;border:1px solid #deded9!important;border-radius:2px!important}
+.button,.pill,.nav .logout{background:#292929!important;color:#fff!important;border:1px solid #292929!important;border-radius:2px!important}
+.button:hover,.pill:hover{background:#ededeb!important;color:#222!important}
+.button.primary,.pill.primary{background:#292929!important;color:#fff!important}
+.status{background:#f4f4f1!important;color:#555!important;border:1px solid #deded9!important}
+.status.paid{background:#e8ece8!important;color:#53675a!important;border-color:#cbd4cb!important}
+.toast{background:#242424!important;color:#fff!important}
+.login-box{background:#fff!important;border:1px solid #deded9!important}
+.overlay{background:rgba(250,250,249,.97)!important}
+.wave,.footer-wave,.footer-wave svg{display:none!important}
+@media(max-width:600px){
+ .stats .stat{padding-top:20px!important;padding-bottom:21px!important}
+ .stats .stat .label{font-size:10px!important;line-height:1.35!important;min-height:27px}
+ .stats .stat .value{font-size:clamp(30px,8.5vw,38px)!important;margin:10px 0 5px!important}
+ .stats .stat-main-balance .value{font-size:clamp(36px,10vw,44px)!important}
+ .stats .stat .note{font-size:10px!important}
+ .bottom-nav button{min-height:52px!important}
+}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 <div class="shell" id="appShell">
