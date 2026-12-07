@@ -1,9 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "family-budget"
 version = "0.1.0"
 description = "Family Budget Telegram Bot and Web App"
 requires-python = ">=3.13"
 dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+exclude = ["node_modules*"]
 
 [dependency-groups]
 dev = [
