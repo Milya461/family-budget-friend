@@ -405,10 +405,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
     <div class="form-field"><label for="newCategoryLimit">Лимит на месяц, ₽</label><input id="newCategoryLimit" type="number" min="0.01" max="1000000000" step="0.01" placeholder="Например, 3000" required></div>
     <div class="form-field wide"><button class="button primary" id="createCategoryButton" type="submit">Добавить категорию</button></div>
   </form>
-  <section class="section-heading">
+  <section class="section-heading" id="categoryLimitsHeading">
     <div><h2>Лимиты категорий</h2><p>Меняй суммы прямо здесь. Для прежней суммы нажми «Как в прошлом месяце».</p></div>
   </section>
-  <section class="limit-editor">
+  <section class="limit-editor" id="categoryLimitsEditor">
     <div class="limit-editor-head"><p id="limitPreviousNote">Суммы прошлого месяца показаны под названиями категорий.</p></div>
     <div class="limit-rows" id="limitRows"><div class="empty">Загружаю лимиты…</div></div>
     <div class="limit-total"><span>Общая сумма лимитов</span><strong id="limitTotal">—</strong></div>
@@ -944,6 +944,9 @@ function updateLimitTotal(){
 }
 function renderLimitEditor(data){
   state.limits=data;
+  var hasCategories=Array.isArray(data.categories)&&data.categories.length>0;
+  $('categoryLimitsHeading').style.display=hasCategories?'':'none';
+  $('categoryLimitsEditor').style.display=hasCategories?'':'none';
   var readOnly=data.month<moscowToday().slice(0,7);
   $('limitPreviousNote').textContent='Кнопка «Как в прошлом месяце» подставляет лимит за '+monthLabel(data.previous_month)+'.';
   $('limitRows').innerHTML=(data.categories||[]).map(function(category){
