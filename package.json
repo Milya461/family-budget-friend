@@ -1,0 +1,8 @@
+{
+  "name": "family-budget-friend-worker",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "echo \"Python Worker: no separate npm build required\""
+  }
+}
